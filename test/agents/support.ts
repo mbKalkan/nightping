@@ -98,4 +98,5 @@ export function toml(value: unknown): string {
 /** Windows' own curl.exe, which the Codex and Copilot hooks name on Windows. */
 export const windowsCurl = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'curl.exe');
 
-export const claude = where('claude');
+/** Claude Code on PATH, or the one `CLAUDE_PATH` names (VS Code's panel brings its own). */
+export const claude = process.env.CLAUDE_PATH ?? where('claude');

@@ -119,7 +119,7 @@ How it works:
 - The hooks post to Nightping on this computer only, at `127.0.0.1` on port 47391 (`nightping.port`; after a change, reconnect). Your ntfy server, topic and token never go into Claude Code's settings. Nightping answers at once with an empty reply, so Claude Code never waits for it and never changes what it does.
 - One VS Code window receives the events; when it closes, another one takes over within seconds. While VS Code is closed, the hooks reach nobody and Claude Code goes on as usual.
 - The same rules as for everything else apply: quiet while you are using the VS Code window, the minimum duration for finished turns (questions and approval requests notify at once), pause, and the content level. At the **details** level a finished turn adds the first sentence of Claude's reply, and an approval request what Claude asks permission for; this goes to your server.
-- A turn in which a subagent is still running is not finished yet: Claude goes on when the subagent is done, and that end notifies.
+- A turn in which a subagent is still running is not finished yet: Claude goes on when the subagent is done, and that end notifies, with the time since your message.
 - If you already get Claude Code notifications another way (your own hook, for example), turn that off, or they arrive twice.
 
 ## Codex

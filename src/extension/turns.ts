@@ -15,6 +15,9 @@ export class Turns {
   /** The event to notify about; nothing for a prompt, which only starts the clock. */
   event(agent: AgentKind, hook: HookEvent): FinishedEvent | undefined {
     if (hook.kind === 'prompt') {
+      // Only a prompt of the user starts a running clock again: a turn stopped with Esc sends no
+      // stop, so its clock still runs when the next one starts.
+      if (hook.continues && this.started.has(hook.session)) return undefined;
       this.started.delete(hook.session);
       this.started.set(hook.session, this.now());
       // A Map keeps insertion order: the first key is the oldest turn.

@@ -17,6 +17,35 @@ describe('readHook', () => {
     ).toEqual({ kind: 'prompt', session: 'session-1' });
   });
 
+  it('tells what a subagent or a background task sent from a message of the user', () => {
+    const prompt = (text: unknown) =>
+      readHook({ ...base, hook_event_name: 'UserPromptSubmit', prompt: text });
+    for (const text of [
+      '<task-notification>\n<task-id>a1</task-id>\n</task-notification>',
+      '<agent-message from="a1">\nHalfway there.\n</agent-message>',
+    ]) {
+      // Marked, and still without a word of the text.
+      expect(prompt(text), text).toEqual({ kind: 'prompt', session: 'session-1', continues: true });
+    }
+    for (const text of [
+      'Fix the login page',
+      'Why did I get a <task-notification> here?',
+      'Explain this:\n<agent-message from="a1">\nHi\n</agent-message>',
+      '',
+      undefined,
+      null,
+      42,
+      ['<task-notification>'],
+      { text: '<task-notification>' },
+    ]) {
+      expect(prompt(text), JSON.stringify(text)).toEqual({ kind: 'prompt', session: 'session-1' });
+    }
+    expect(readHook({ ...base, hook_event_name: 'UserPromptSubmit' })).toEqual({
+      kind: 'prompt',
+      session: 'session-1',
+    });
+  });
+
   it('ends the turn on Stop, with the folder and the reply', () => {
     expect(
       readHook({
