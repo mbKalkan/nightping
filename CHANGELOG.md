@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-20
+
+Claude Code turns that use subagents notify again, with the right time.
+
 ### Fixed
 
 - A long Claude Code turn that used subagents or background tasks could end without a notification, or with a time that was much too short: each result that came back to Claude started the clock again. A turn is now timed from your message.
@@ -64,6 +68,7 @@ First release: phone notifications through your own ntfy server when VS Code tas
 - **Nightping: Send Test Notification**, and when it fails, a plain reason with the next step: the server needs or refused the token, redirects elsewhere, cannot be reached, or does not answer within 10 seconds.
 - **Nightping: Set Access Token…** and **Clear Access Token**. The token is kept in VS Code's secret storage on this computer, never in the settings.
 
+[0.2.2]: https://github.com/mbKalkan/nightping/releases/tag/v0.2.2
 [0.2.1]: https://github.com/mbKalkan/nightping/releases/tag/v0.2.1
 [0.2.0]: https://github.com/mbKalkan/nightping/releases/tag/v0.2.0
 [0.1.0]: https://github.com/mbKalkan/nightping/releases/tag/v0.1.0
