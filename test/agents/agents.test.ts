@@ -6,7 +6,7 @@
 // when asked for, runs them without stored trust for this run only. The approval test needs a
 // terminal: it runs on Windows, after npm run test:smoke has downloaded VS Code, and once Claude
 // Code's first-run setup is done; it trusts its own folder under the temp folder on first run.
-//   npm run test:agents                          (Claude Code)
+//   npm run test:agents                          (Claude Code on PATH, or CLAUDE_PATH)
 //   NIGHTPING_TEST_CODEX=1 npm run test:agents   (also Codex)
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -71,7 +71,7 @@ async function turn(
       return hook && turns.event(kind, hook);
     })
     .filter((event): event is FinishedEvent => event !== undefined);
-  return { result, payloads: posts.map((post) => post.payload), events };
+  return { result, posts, payloads: posts.map((post) => post.payload), events };
 }
 
 const vscode = findVsCode();
@@ -168,6 +168,60 @@ describe('real agent turns', () => {
     expect(message.title).toBe(`Claude Code · ${basename(folder)}`);
     expect(message.message).toMatch(/^Finished · \d+s\npong/i);
   });
+
+  // Claude Code also runs the prompt hook when a subagent's result enters the session.
+  it.skipIf(!claude)(
+    'Claude Code: a turn in which a subagent finishes is timed from its prompt',
+    async () => {
+      const settings = join(folder, 'claude-settings.json');
+      writeFileSync(settings, JSON.stringify(claudeHookSettings(PORT)));
+      // Keeps the turn going in the foreground while the subagent finishes.
+      writeFileSync(join(folder, 'wait.mjs'), 'setTimeout(() => {}, 25_000);\n');
+      const { result, posts, events } = await turn('claude', 'claude', readHook, () =>
+        run(
+          claude as string,
+          [
+            '-p',
+            [
+              'Do exactly these steps, in this order:',
+              '1. Call the Agent tool with run_in_background set to true, subagent_type',
+              '"general-purpose" and the prompt "Reply with the word pong. Use no tools."',
+              '2. Do not wait for it. Right away run the command `node wait.mjs` with the Bash tool',
+              'in the foreground (run_in_background false, timeout 60000).',
+              '3. Then reply with the word done.',
+            ].join('\n'),
+            '--model',
+            'haiku',
+            '--allowedTools',
+            'Agent,Bash(node wait.mjs)',
+            '--setting-sources',
+            'project,local',
+            '--settings',
+            settings,
+          ],
+          { cwd: folder, timeout: 240_000 },
+        ),
+      );
+      expect(result.status, String(result.stderr)).toBe(0);
+      const hooks = posts.map(({ payload, at }) => ({
+        ...(payload as { hook_event_name: string; prompt?: string }),
+        at,
+      }));
+      const prompts = hooks.filter((hook) => hook.hook_event_name === 'UserPromptSubmit');
+      const stops = hooks.filter((hook) => hook.hook_event_name === 'Stop');
+      const [first, ...later] = prompts;
+      const last = stops[stops.length - 1];
+      // Without this, the turn did not go the way this test is about.
+      expect(
+        later.some((p) => p.prompt?.startsWith('<task-notification>') && p.at < last.at),
+        `hooks: ${hooks.map((hook) => hook.hook_event_name).join(', ')}`,
+      ).toBe(true);
+      expect(events).toHaveLength(1);
+      expect(events[0]).toMatchObject({ kind: 'claude', state: 'finished' });
+      expect(events[0].durationMs).toBe(last.at - first.at);
+      expect(events[0].durationMs).toBeGreaterThan(25_000);
+    },
+  );
 
   it.skipIf(!codex)('Codex: a turn notifies that it finished, with its reply', async () => {
     // The hooks exactly as Connect writes them to hooks.json, here passed for this run only.

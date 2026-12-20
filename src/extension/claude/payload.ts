@@ -2,8 +2,11 @@
 // only known fields of the right type are kept, and long text is cut. Pure: no VS Code.
 
 export type HookEvent =
-  /** The user sent a prompt: a turn starts. */
-  | { kind: 'prompt'; session: string }
+  /**
+   * The user sent a prompt: a turn starts. With `continues`, the agent's own subagent or background
+   * task sent it, so it belongs to the turn that is running, if there is one.
+   */
+  | { kind: 'prompt'; session: string; continues?: true }
   /** Claude finished its turn. */
   | { kind: 'stop'; session: string; cwd: string | undefined; reply: string | undefined }
   /** Claude waits for the user: a permission, or an answer to its question. */
@@ -20,6 +23,11 @@ const CWD_LIMIT = 1000;
 /** Enough for the first sentence of a long reply. */
 const REPLY_LIMIT = 4000;
 const MESSAGE_LIMIT = 300;
+/**
+ * How a prompt starts that Claude Code wrote itself: the result of a subagent or a background task,
+ * and a message from a subagent. No field of the payload tells them from what the user typed.
+ */
+const CONTINUES = ['<task-notification>', '<agent-message'];
 const QUESTION_TYPES = new Set([
   'elicitation_dialog',
   'elicitation_url_dialog',
@@ -34,7 +42,9 @@ export function readHook(payload: unknown): HookEvent | undefined {
   const cwd = text(p.cwd, CWD_LIMIT);
   switch (p.hook_event_name) {
     case 'UserPromptSubmit':
-      return { kind: 'prompt', session };
+      return continuesTurn(p.prompt)
+        ? { kind: 'prompt', session, continues: true }
+        : { kind: 'prompt', session };
     case 'Stop':
       // A subagent still runs: Claude goes on when it is done, so the turn has not ended. A
       // background shell (a dev server) may never end, so only subagents count.
@@ -58,6 +68,10 @@ export function readHook(payload: unknown): HookEvent | undefined {
     default:
       return undefined;
   }
+}
+
+function continuesTurn(prompt: unknown): boolean {
+  return typeof prompt === 'string' && CONTINUES.some((start) => prompt.startsWith(start));
 }
 
 function subagentRunning(tasks: unknown): boolean {

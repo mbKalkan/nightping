@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A long Claude Code turn that used subagents or background tasks could end without a notification, or with a time that was much too short: each result that came back to Claude started the clock again. A turn is now timed from your message.
+
 ## [0.2.1] - 2026-11-05
 
 A plainer Nightping panel: one question per card, and only the first step until notifications reach your phone.
